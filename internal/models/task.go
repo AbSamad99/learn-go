@@ -16,7 +16,7 @@ const (
 )
 
 type Task struct {
-	Id           string         `json:"id" db:"id"`
+	ID           string         `json:"id" db:"id"`
 	Type         string         `json:"type" db:"type"`
 	Description  string         `json:"description" db:"description"`
 	Data         []byte         `json:"data" db:"data"`
@@ -29,24 +29,4 @@ type Task struct {
 	FinishedAt   sql.NullTime   `json:"finished_at,omitempty" db:"finished_at"`
 	ScheduledFor sql.NullTime   `json:"scheduled_for,omitempty" db:"scheduled_for"`
 	NextRetryAt  sql.NullTime   `json:"next_retry_at,omitempty" db:"next_retry_at"`
-}
-
-func (t Task) isRetryAble() bool {
-	return t.Status == StatusRetry && t.RetryCount < 3
-}
-
-func (t Task) isProcessable() bool {
-	if t.Status != StatusPending && t.Status != StatusRetry {
-		return false
-	}
-
-	if t.ScheduledFor.Valid && time.Now().Before(t.ScheduledFor.Time) {
-		return false
-	}
-
-	if t.NextRetryAt.Valid && time.Now().Before(t.NextRetryAt.Time) {
-		return false
-	}
-
-	return true
 }

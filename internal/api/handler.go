@@ -23,13 +23,13 @@ type TaskHandler interface {
 
 // Handler contains a pointer to the db and implements the TaskHandler interface
 type Handler struct {
-	Db *sql.DB
+	db *sql.DB
 }
 
 // function which takes pointer to db and returns a pointer(?) to a new handler
 func NewHandler(database *sql.DB) *Handler {
 	return &Handler{
-		Db: database,
+		db: database,
 	}
 }
 
@@ -42,7 +42,7 @@ type CreateTaskRequest struct {
 }
 
 type CreateTaskResponse struct {
-	Id      string `json:"id"`
+	ID      string `json:"id"`
 	Message string `json:"message"`
 }
 
@@ -115,14 +115,14 @@ func (h *Handler) CreateTask(writer http.ResponseWriter, request *http.Request) 
 	defer cancel()
 
 	// pass in the context, the pointer to db and the pointer to the new task object
-	if err := db.CreateTask(ctx, h.Db, task); err != nil {
+	if err := db.CreateTask(ctx, h.db, task); err != nil {
 		respondWithError(writer, http.StatusInternalServerError, "Error creating task")
 		return
 	}
 
 	// This is one way to create an object. This is the object itself and not a pointer to it
 	var taskRes CreateTaskResponse = CreateTaskResponse{
-		Id:      task.Id,
+		ID:      task.ID,
 		Message: "Task created successfully",
 	}
 
@@ -138,13 +138,13 @@ func (h *Handler) GetTask(writer http.ResponseWriter, request *http.Request) {
 
 	// Extract task ID from URL path via slicing
 	// URL format: /tasks/{id}
-	taskId := request.URL.Path[len("/tasks/"):]
-	if taskId == "" {
+	taskID := request.URL.Path[len("/tasks/"):]
+	if taskID == "" {
 		respondWithError(writer, http.StatusBadRequest, "Missing task Id")
 		return
 	}
 
-	if _, err := uuid.Parse(taskId); err != nil {
+	if _, err := uuid.Parse(taskID); err != nil {
 		respondWithError(writer, http.StatusBadRequest, "Invalid task Id provided")
 		return
 	}
@@ -152,7 +152,7 @@ func (h *Handler) GetTask(writer http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithTimeout(request.Context(), 5*time.Second)
 	defer cancel()
 
-	task, err := db.GetTaskById(ctx, h.Db, taskId)
+	task, err := db.GetTaskByID(ctx, h.db, taskID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			respondWithError(writer, http.StatusNotFound, "Task not found")
@@ -188,7 +188,7 @@ func (h *Handler) GetPendingTasks(writer http.ResponseWriter, request *http.Requ
 	ctx, cancel := context.WithTimeout(request.Context(), 5*time.Second)
 	defer cancel()
 
-	tasks, err := db.GetPendingTasks(ctx, h.Db, limit)
+	tasks, err := db.GetPendingTasks(ctx, h.db, limit)
 	if err != nil {
 		respondWithError(writer, http.StatusInternalServerError, "Failed to retrieve pending tasks")
 		return

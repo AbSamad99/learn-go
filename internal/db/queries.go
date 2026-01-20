@@ -21,7 +21,7 @@ func CreateTask(ctx context.Context, db *sql.DB, task *models.Task) error {
 	`
 
 	// Manually defining uuid here as we will need it in the http response
-	task.Id = uuid.NewString()
+	task.ID = uuid.NewString()
 	task.CreatedAt = time.Now()
 	task.UpdatedAt = time.Now()
 
@@ -36,7 +36,7 @@ func CreateTask(ctx context.Context, db *sql.DB, task *models.Task) error {
 	_, err := db.ExecContext(
 		ctx,
 		query,
-		task.Id,
+		task.ID,
 		task.Type,
 		task.Description,
 		task.Data,
@@ -56,7 +56,7 @@ func CreateTask(ctx context.Context, db *sql.DB, task *models.Task) error {
 	return nil
 }
 
-func GetTaskById(ctx context.Context, db *sql.DB, id string) (*models.Task, error) {
+func GetTaskByID(ctx context.Context, db *sql.DB, id string) (*models.Task, error) {
 	query := `
 		select 
 			id, type, description, data, metadata, status, error, retry_count,
@@ -67,7 +67,7 @@ func GetTaskById(ctx context.Context, db *sql.DB, id string) (*models.Task, erro
 	task := &models.Task{}
 
 	err := db.QueryRowContext(ctx, query, id).Scan(
-		&task.Id,
+		&task.ID,
 		&task.Type,
 		&task.Description,
 		&task.Data,
@@ -119,7 +119,7 @@ func GetPendingTasks(ctx context.Context, db *sql.DB, limit int) ([]*models.Task
 	for rows.Next() {
 		task := &models.Task{}
 		err := rows.Scan(
-			&task.Id,
+			&task.ID,
 			&task.Type,
 			&task.Description,
 			&task.Data,
@@ -170,6 +170,34 @@ func UpdateTaskStatus(ctx context.Context, db *sql.DB, taskID string, status mod
 
 	if err != nil {
 		return fmt.Errorf("failed to update task status: %w", err)
+	}
+
+	return nil
+}
+
+func UpdateTaskForRetry(ctx context.Context, db *sql.DB, taskID string, errorMsg string, nextRetry time.Time) error {
+	query := `
+        UPDATE task
+        SET status = $1,
+            updated_at = $2,
+            error = $3,
+            retry_count = retry_count + 1,
+            next_retry_at = $4
+        WHERE id = $5
+    `
+
+	_, err := db.ExecContext(
+		ctx,
+		query,
+		models.StatusRetry,
+		time.Now(),
+		errorMsg,
+		nextRetry,
+		taskID,
+	)
+
+	if err != nil {
+		return fmt.Errorf("failed to update task for retry: %w", err)
 	}
 
 	return nil
