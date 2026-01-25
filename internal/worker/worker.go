@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"time"
 
 	"task-queue/internal/db"
+	"task-queue/internal/logger"
 	"task-queue/internal/models"
 )
 
@@ -50,7 +50,7 @@ func (worker *Worker) Start() {
 				worker.ProcessTask((task))
 
 			case <-worker.quit: // Recieve true from the quit channel
-				log.Printf("Worker %d stopping", worker.id)
+				logger.Log.Info().Int("worker_id", worker.id).Msg("Worker stopping")
 				// this return statements stops the goroutine
 				return
 			}
@@ -65,14 +65,14 @@ func (w *Worker) Stop() {
 
 // ProcessTask handles the actual task processing
 func (w *Worker) ProcessTask(task *models.Task) {
-	log.Printf("Worker %d processing task %s (type: %s)", w.id, task.ID, task.Type)
+	logger.Log.Info().Int("worker_id", w.id).Str("task_id", task.ID).Str("type", task.Type).Msg("Processing task")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	err := db.UpdateTaskStatus(ctx, w.db, task.ID, models.StatusProcessing, "")
 	if err != nil {
-		log.Printf("Worker %d failed to update task %s to processing: %v", w.id, task.ID, err)
+		logger.Log.Error().Int("worker_id", w.id).Str("task_id", task.ID).Err(err).Msg("Failed to update task to processing")
 		return
 	}
 
@@ -116,14 +116,14 @@ func (w *Worker) sendEmail(ctx context.Context, data map[string]interface{}) err
 
 	subject, _ := data["subject"].(string)
 
-	log.Printf("Worker %d: Sending email to %s with subject '%s'", w.id, to, subject)
+	logger.Log.Info().Int("worker_id", w.id).Str("to", to).Str("subject", subject).Msg("Sending email")
 
 	// Simulate work
 	time.Sleep(2 * time.Second)
 
 	// In a real application, you'd call an email service here
 	// For now, we just simulate success
-	log.Printf("Worker %d: Email sent successfully to %s", w.id, to)
+	logger.Log.Info().Int("worker_id", w.id).Str("to", to).Msg("Email sent successfully")
 
 	return nil
 }
@@ -135,12 +135,12 @@ func (w *Worker) generateReport(ctx context.Context, data map[string]interface{}
 		return fmt.Errorf("invalid 'type' field in report task")
 	}
 
-	log.Printf("Worker %d: Generating %s report", w.id, reportType)
+	logger.Log.Info().Int("worker_id", w.id).Str("report_type", reportType).Msg("Generating report")
 
 	// Simulate work
 	time.Sleep(3 * time.Second)
 
-	log.Printf("Worker %d: Report generated successfully", w.id)
+	logger.Log.Info().Int("worker_id", w.id).Msg("Report generated successfully")
 
 	return nil
 }
@@ -152,19 +152,19 @@ func (w *Worker) processData(ctx context.Context, data map[string]interface{}) e
 		return fmt.Errorf("invalid 'records' field in data processing task")
 	}
 
-	log.Printf("Worker %d: Processing %v records", w.id, records)
+	logger.Log.Info().Int("worker_id", w.id).Float64("records", records).Msg("Processing records")
 
 	// Simulate work
 	time.Sleep(4 * time.Second)
 
-	log.Printf("Worker %d: Data processing completed", w.id)
+	logger.Log.Info().Int("worker_id", w.id).Msg("Data processing completed")
 
 	return nil
 }
 
 // HandleTaskError handles task execution failure
 func (w *Worker) HandleTaskError(ctx context.Context, task *models.Task, err error) {
-	log.Printf("Worker %d: Task %s failed: %v", w.id, task.ID, err)
+	logger.Log.Error().Int("worker_id", w.id).Str("task_id", task.ID).Err(err).Msg("Task failed")
 
 	task.RetryCount++
 
@@ -177,32 +177,31 @@ func (w *Worker) HandleTaskError(ctx context.Context, task *models.Task, err err
 		backoffDuration := time.Duration(task.RetryCount*task.RetryCount) * time.Minute
 		nextRetry := time.Now().Add(backoffDuration)
 
-		log.Printf("Worker %d: Task %s will retry in %v (attempt %d/3)",
-			w.id, task.ID, backoffDuration, task.RetryCount)
+		logger.Log.Warn().Int("worker_id", w.id).Str("task_id", task.ID).Dur("retry_in", backoffDuration).Int("attempt", task.RetryCount).Msg("Task will retry")
 
 		// Update with retry info
 		updateErr := db.UpdateTaskForRetry(ctx, w.db, task.ID, err.Error(), nextRetry)
 		if updateErr != nil {
-			log.Printf("Worker %d: Failed to update task for retry: %v", w.id, updateErr)
+			logger.Log.Error().Int("worker_id", w.id).Err(updateErr).Msg("Failed to update task for retry")
 		}
 	} else {
 		// Task has failed permanently
 		newStatus = models.StatusFailed
-		log.Printf("Worker %d: Task %s failed permanently after 3 attempts", w.id, task.ID)
+		logger.Log.Error().Int("worker_id", w.id).Str("task_id", task.ID).Msg("Task failed permanently after 3 attempts")
 
 		updateErr := db.UpdateTaskStatus(ctx, w.db, task.ID, newStatus, err.Error())
 		if updateErr != nil {
-			log.Printf("Worker %d: Failed to update task status: %v", w.id, updateErr)
+			logger.Log.Error().Int("worker_id", w.id).Err(updateErr).Msg("Failed to update task status")
 		}
 	}
 }
 
 // HandleTaskSuccess handles successful task execution
 func (w *Worker) HandleTaskSuccess(ctx context.Context, task *models.Task) {
-	log.Printf("Worker %d: Task %s completed successfully", w.id, task.ID)
+	logger.Log.Info().Int("worker_id", w.id).Str("task_id", task.ID).Msg("Task completed successfully")
 
 	err := db.UpdateTaskStatus(ctx, w.db, task.ID, models.StatusFinished, "")
 	if err != nil {
-		log.Printf("Worker %d: Failed to update task status: %v", w.id, err)
+		logger.Log.Error().Int("worker_id", w.id).Err(err).Msg("Failed to update task status")
 	}
 }

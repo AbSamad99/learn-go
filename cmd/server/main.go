@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +11,7 @@ import (
 	"task-queue/config"
 	"task-queue/internal/api"
 	"task-queue/internal/db"
+	"task-queue/internal/logger"
 	"task-queue/internal/worker"
 
 	"github.com/joho/godotenv"
@@ -24,10 +24,10 @@ func main() {
 	// Load configuration
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
+		logger.Log.Fatal().Msg(err.Error())
 	}
 
-	log.Println("Configuration loaded successfully")
+	logger.Log.Info().Msg("Configuration loaded successfully")
 
 	// Initialize database connection
 	database, err := db.New(db.DatabaseConfig{
@@ -39,11 +39,11 @@ func main() {
 		SSLMode:  cfg.Database.SSLMode,
 	})
 	if err != nil {
-		log.Fatalf("Failed to connect to database: %v", err)
+		logger.Log.Fatal().Err(err).Msg("Failed to connect to database")
 	}
 	defer database.Close()
 
-	log.Println("Database connection established")
+	logger.Log.Info().Msg("Database connection established!")
 
 	// Create worker pool
 	pollInterval := time.Duration(cfg.Worker.PollInterval) * time.Second
@@ -70,20 +70,20 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		log.Printf("Starting HTTP server on port %s", cfg.Server.Port)
+		logger.Log.Info().Str("port", cfg.Server.Port).Msg("Starting HTTP server")
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Failed to start server: %v", err)
+			logger.Log.Fatal().Err(err).Msg("Failed to start server")
 		}
 	}()
 
-	log.Println("Application started successfully")
+	logger.Log.Info().Msg("Application started successfully")
 
 	// Wait for interrupt signal to gracefully shutdown the server
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
-	log.Println("Shutting down server...")
+	logger.Log.Info().Msg("Shutting down server...")
 
 	// Create shutdown context with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -91,8 +91,8 @@ func main() {
 
 	// Shutdown HTTP server
 	if err := server.Shutdown(ctx); err != nil {
-		log.Printf("Server forced to shutdown: %v", err)
+		logger.Log.Warn().Err(err).Msg("Server forced to shutdown")
 	}
 
-	log.Println("Server exited gracefully")
+	logger.Log.Info().Msg("Server exited gracefully")
 }

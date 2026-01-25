@@ -2,10 +2,11 @@ package config
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"strconv"
+
 	"task-queue/internal/db"
+	"task-queue/internal/logger"
 )
 
 type ServerConfig struct {
@@ -42,7 +43,7 @@ func getEnvInt(key string, defaultValue int) int {
 
 	value, err := strconv.Atoi(valueStr)
 	if err != nil {
-		log.Println("Error parsing to integer, returning defaultValue")
+		logger.Log.Warn().Str("key", key).Msg("Error parsing to integer, returning default value")
 		return defaultValue
 	}
 

@@ -9,10 +9,12 @@ An HTTP API that accepts tasks, stores them in PostgreSQL, and processes them as
 ## Architecture
 
 ```
-HTTP API → PostgreSQL Database ← Worker Pool
+HTTP API  → PostgreSQL Database ← Worker Pool
+CLI Tool  ↗
 ```
 
 - API receives task creation requests
+- CLI provides interactive terminal UI for task creation
 - Tasks stored in PostgreSQL with status tracking
 - Worker pool continuously polls for pending tasks
 - Workers process tasks concurrently and update status
@@ -52,6 +54,8 @@ HTTP API → PostgreSQL Database ← Worker Pool
 | [internal/worker/worker.go](internal/worker/worker.go) | Goroutines, channels, concurrency |
 | [internal/worker/pool.go](internal/worker/pool.go) | Worker pool pattern, sync primitives |
 | [cmd/server/main.go](cmd/server/main.go) | Application lifecycle, graceful shutdown |
+| [cmd/cli/main.go](cmd/cli/main.go) | TUI patterns, Bubble Tea framework |
+| [internal/logger/logger.go](internal/logger/logger.go) | Structured logging setup |
 
 ## API Endpoints
 
@@ -76,6 +80,24 @@ GET /tasks/{id}
 GET /tasks/pending?limit=10
 ```
 
+## CLI Tool
+
+Interactive terminal UI for creating tasks:
+
+```bash
+go run cmd/cli/main.go
+```
+
+**Workflow:**
+1. Select task type (Email/Report/Process)
+2. Fill in task-specific form fields
+3. Review and confirm submission
+
+**Controls:**
+- Arrow keys: Navigate options
+- Enter: Select/Submit
+- q/Ctrl+C: Quit
+
 ## Task Types Supported
 
 - `email`: Send email (simulated)
@@ -92,7 +114,7 @@ PostgreSQL with custom enum and JSONB:
 ## Setup
 
 ### Prerequisites
-- Go 1.21+
+- Go 1.25+
 - PostgreSQL 14+
 
 ### Environment Variables
@@ -123,6 +145,7 @@ go run cmd/server/main.go
 3. Review [internal/api/handler.go](internal/api/handler.go) - learn HTTP handlers and methods
 4. Deep dive into [internal/worker/](internal/worker/) - master goroutines, channels, and concurrency
 5. Understand [cmd/server/main.go](cmd/server/main.go) - application lifecycle and shutdown
+6. Explore [cmd/cli/](cmd/cli/) - learn TUI patterns with Bubble Tea framework
 
 ## Interfaces Defined
 
@@ -131,6 +154,7 @@ The project includes custom interfaces demonstrating Go's interface system:
 - **TaskWorker**: Defines Start/Stop methods - implemented by Worker ([internal/worker/worker.go](internal/worker/worker.go#L15-L20))
 - **WorkerPool**: Defines Start/Stop methods - implemented by Pool ([internal/worker/pool.go](internal/worker/pool.go#L14-L19))
 - **TaskHandler**: Defines HTTP handler methods - implemented by Handler ([internal/api/handler.go](internal/api/handler.go#L16-L22))
+- **Form**: Defines TUI form methods - implemented by EmailForm, ReportForm, ProcessForm ([cmd/cli/components/form.go](cmd/cli/components/form.go))
 
 **Key Learning**: Go interfaces are satisfied implicitly. If a type has the required methods, it automatically implements the interface without explicit declaration.
 
